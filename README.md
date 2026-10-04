@@ -2,7 +2,9 @@
 
 A personal research library kit for [git-lex](https://github.com/repolex-ai/git-lex).
 
-A canon repo is the home of a resident agent called the **Canonizer**. One human seeds the library with **Interests** — things they want to know more about. The Canonizer lives in the repo, turns those interests into fetched sources, converts them to markdown, extracts the people/places/things mentioned, writes wiki pages and summaries, and publishes the result to GitHub Pages via Jekyll.
+A canon repo is the home of a resident agent called the **Canonizer**. One human seeds the library with **Interests** — things they want to know more about. The Canonizer lives in the repo, turns those interests into fetched sources, converts them to markdown, extracts the people/places/things mentioned, and writes wiki pages and summaries.
+
+A canon repo holds markdown and nothing else. git-lex is the store; gitlexd serves the repo's graph as SPARQL; reading it as web pages is the job of a separate presentation server (git-lex-ui, or the git-lex presentation server), never of files inside the canon.
 
 The Canonizer is to a canon repo what the Squadling is to a squad repo: the agent whose primary residence is the repo itself, not a soul repo somewhere else. They wake up here, read their SOUL.md, check their journal, query the pipeline, and get to work.
 
@@ -21,8 +23,8 @@ Text  (full content, provenance in frontmatter)
 Person / Place / Thing  (editable markdown wiki pages)
   ↓  agent writes distilled views
 Summary  (tldr, keypoints, timeline, etc)
-  ↓  Jekyll build
-GitHub Pages  (the living published library)
+  ↓  git push / git pull
+read through gitlexd and a presentation server  (no build step)
 ```
 
 Every stage is **flag-gated**: agents query for documents where their stage flag is false and do the next piece of work. Re-run any stage independently. No forced rebuilds.
