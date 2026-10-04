@@ -1,0 +1,527 @@
+@prefix lex: <https://repolex.ai/ontology/git-lex/lex/> .
+@prefix canon: <https://repolex.ai/ontology/kit/canon/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# =============================================================================
+# CANON KIT ONTOLOGY
+# =============================================================================
+# A personal research library. A content-oriented kit for building a living
+# knowledge base around an evolving set of interests.
+#
+# The pipeline:
+#
+#   Interest (seed) -> Text (full content) -> Summary (distilled) ->
+#                                           -> Person / Place / Thing (wiki pages)
+#
+# Each stage is gated by a boolean flag in the document's frontmatter. Agents
+# watch for documents with stage flags set to false and do the next piece of
+# work. Think of each flag as the inbox for a different agent role:
+#
+#   canon.stage.fetched        -> false = Interest is waiting for the librarian to search
+#   canon.stage.converted      -> false = Text needs the raw dump converted to markdown
+#   canon.stage.roughExtracted -> false = Text needs GLiNER2 rough SPO extraction (cheap, CI)
+#   canon.stage.summarized     -> false = Text needs a Summary written by an agent
+#   canon.stage.wikified       -> false = Text's mentions need Person/Place/Thing pages
+#   canon.stage.reviewed       -> false = Wiki page needs human review
+#   canon.stage.needsReview    -> true  = Something is ambiguous and needs a human
+#
+# Kit: canon
+# Namespace: canon: = https://repolex.ai/ontology/kit/canon/
+# Extends: lex: (upper ontology)
+#
+# Document types (= valid `git lex create` commands):
+#   interest, text, summary, person, place, thing, note
+#
+# Design notes:
+#   - Person/Place/Thing pages ARE editable markdown (v1 design decision by @lux).
+#     Agents assert triples; humans also hand-edit the page. SPO extraction
+#     happens from whatever's in the frontmatter and body at save time.
+#   - Texts are the preservation layer. Raw dumps live in `dump/` (gitignored
+#     or git-lfs) and the markdown in `text/` is the canonical preserved form.
+#   - 5GB GitHub repo size limit is the sizing constraint. Pruning candidates
+#     are identified by agents querying low-value Texts; eviction is append-only
+#     (superseded, not deleted) via the canon.stage.evicted flag.
+#   - Publishing: a transformed Jekyll view of the repo is pushed to GitHub Pages.
+#     See the canon:publishable property.
+#   - Shared properties (stage flags, provenance, occurredOn) are declared
+#     WITHOUT rdfs:domain so they can appear on any document without triggering
+#     OWL inference side effects.
+#
+# All constraints (required fields, enums, types) are encoded here.
+# SHACL shapes are generated from this file — do not hand-edit shapes.
+# =============================================================================
+
+<https://repolex.ai/ontology/kit/canon> a owl:Ontology ;
+    rdfs:label "Canon Kit Ontology" ;
+    rdfs:comment "A personal research library. Seeds (Interest) fetch sources (Text) that get summarized (Summary) and distilled into wiki pages (Person, Place, Thing). Stage flags drive agent work queues." ;
+    owl:versionInfo "0.1" .
+
+
+# =============================================================================
+# ENUM DATATYPES
+# =============================================================================
+
+canon:SourceFormatValue a rdfs:Datatype ;
+    owl:oneOf ("pdf" "html" "markdown" "text" "epub" "latex" "arxiv" "tweet" "other") .
+
+canon:FetcherValue a rdfs:Datatype ;
+    owl:oneOf ("arxiv" "url" "wikipedia" "semantic-scholar" "github" "manual" "other") .
+
+canon:SummaryTypeValue a rdfs:Datatype ;
+    owl:oneOf ("tldr" "abstract" "keypoints" "timeline" "narrative") .
+
+canon:PriorityValue a rdfs:Datatype ;
+    owl:oneOf ("low" "normal" "high" "urgent") .
+
+canon:ConfidenceValue a rdfs:Datatype ;
+    owl:oneOf ("certain" "likely" "hypothesis" "hunch") .
+
+canon:PersonStatusValue a rdfs:Datatype ;
+    owl:oneOf ("living" "deceased" "unknown" "fictional") .
+
+canon:PlaceTypeValue a rdfs:Datatype ;
+    owl:oneOf ("country" "city" "region" "building" "institution" "virtual" "other") .
+
+canon:ThingTypeValue a rdfs:Datatype ;
+    owl:oneOf ("concept" "technology" "event" "work" "product" "organization" "dataset" "method" "other") .
+
+
+# =============================================================================
+# DOCUMENT TYPES (each = a `git lex create` command)
+# =============================================================================
+
+# --- Interest ---
+# The seed. A topic, question, link, tweet, or quoted passage that the user
+# wants to know more about. Short, quickly-jotted, not yet researched.
+# The librarian agent picks these up (canon.stage.fetched = false) and kicks
+# off a search.
+
+canon:Interest a owl:Class ;
+    rdfs:subClassOf lex:Information ;
+    rdfs:label "Interest" ;
+    rdfs:comment "A seed for research. A topic, question, link, or quoted passage the user wants to know more about. The librarian agent uses interests to drive searches and fetches." .
+
+canon:interestKind a owl:DatatypeProperty ;
+    rdfs:label "interest kind" ;
+    rdfs:comment "What kind of seed this is: 'topic', 'question', 'url', 'quote', 'person', 'event'. Free-form hint for the librarian's dispatcher." ;
+    rdfs:domain canon:Interest ;
+    rdfs:range xsd:string .
+
+canon:interestDomain a owl:DatatypeProperty ;
+    rdfs:label "interest domain" ;
+    rdfs:comment "Optional domain hint for where to search: 'ai-research', 'history', 'biology', etc. Helps the librarian pick fetchers and weight results." ;
+    rdfs:domain canon:Interest ;
+    rdfs:range xsd:string .
+
+canon:interestQuery a owl:DatatypeProperty ;
+    rdfs:label "interest query" ;
+    rdfs:comment "An explicit search query string, if the user wants to override the librarian's interpretation of the body text." ;
+    rdfs:domain canon:Interest ;
+    rdfs:range xsd:string .
+
+canon:seededBy a owl:ObjectProperty ;
+    rdfs:label "seeded by" ;
+    rdfs:comment "An existing Person/Place/Thing/Text that this Interest was derived from. Used when an agent spawns new interests while reading an existing text (e.g. 'we should look up this person')." ;
+    rdfs:domain canon:Interest .
+
+# --- Text ---
+# The full content of something that was fetched. Markdown form, converted
+# from whatever raw format the source was in (PDF, HTML, epub, tweet JSON).
+# The raw original lives in `dump/`; this is the canonical preserved form.
+#
+# Text is the heart of the library. Everything else derives from it.
+
+canon:Text a owl:Class ;
+    rdfs:subClassOf lex:Information ;
+    rdfs:label "Text" ;
+    rdfs:comment "The full content of a source document, preserved as markdown. Provenance (url, fetch date, original format) lives in the frontmatter. SPO extraction runs over this to produce mentions of Person/Place/Thing." ;
+    rdfs:subClassOf [
+        a owl:Restriction ;
+        owl:onProperty canon:sourceUrl ;
+        owl:minCardinality 1
+    ] .
+
+canon:sourceUrl a owl:DatatypeProperty ;
+    rdfs:label "source url" ;
+    rdfs:comment "The URL the raw source was fetched from. Required on every Text. Used for refetching when dump/ is evicted." ;
+    rdfs:domain canon:Text ;
+    rdfs:range xsd:anyURI .
+
+canon:sourceFetchedAt a owl:DatatypeProperty ;
+    rdfs:label "source fetched at" ;
+    rdfs:comment "When the raw source was downloaded. ISO 8601 datetime." ;
+    rdfs:domain canon:Text ;
+    rdfs:range xsd:dateTime .
+
+canon:sourceDumpPath a owl:DatatypeProperty ;
+    rdfs:label "source dump path" ;
+    rdfs:comment "Relative path to the raw file in dump/ (e.g. 'dump/arxiv/2601.03220.pdf'). May be empty if the dump has been evicted to stay under the 5GB limit — source url is then the refetch address." ;
+    rdfs:domain canon:Text ;
+    rdfs:range xsd:string .
+
+canon:sourceFormat a owl:DatatypeProperty ;
+    rdfs:label "source format" ;
+    rdfs:comment "Original format before markdown conversion." ;
+    rdfs:domain canon:Text ;
+    rdfs:range canon:SourceFormatValue .
+
+canon:sourceFetcher a owl:DatatypeProperty ;
+    rdfs:label "source fetcher" ;
+    rdfs:comment "Which librarian dispatcher fetched this: 'arxiv', 'url', 'wikipedia', 'semantic-scholar', 'github', 'manual'." ;
+    rdfs:domain canon:Text ;
+    rdfs:range canon:FetcherValue .
+
+canon:sourceQuery a owl:DatatypeProperty ;
+    rdfs:label "source query" ;
+    rdfs:comment "The search query (if any) that surfaced this source. Helps reproduce the search later." ;
+    rdfs:domain canon:Text ;
+    rdfs:range xsd:string .
+
+canon:sourceLicense a owl:DatatypeProperty ;
+    rdfs:label "source license" ;
+    rdfs:comment "License of the original source, if known. Important for publishing decisions." ;
+    rdfs:domain canon:Text ;
+    rdfs:range xsd:string .
+
+canon:sourceAuthor a owl:DatatypeProperty ;
+    rdfs:label "source author" ;
+    rdfs:comment "Human-readable author string from the original source. Canonicalized authors live as Person pages linked via canon:mentions." ;
+    rdfs:domain canon:Text ;
+    rdfs:range xsd:string .
+
+canon:sourcePublishedOn a owl:DatatypeProperty ;
+    rdfs:label "source published on" ;
+    rdfs:comment "Publication date of the original source, if known. Used for timelines." ;
+    rdfs:domain canon:Text ;
+    rdfs:range xsd:date .
+
+canon:seedInterest a owl:ObjectProperty ;
+    rdfs:label "seed interest" ;
+    rdfs:comment "The Interest that caused this Text to be fetched. Provenance chain." ;
+    rdfs:domain canon:Text ;
+    rdfs:range canon:Interest .
+
+canon:wordCount a owl:DatatypeProperty ;
+    rdfs:label "word count" ;
+    rdfs:comment "Approximate word count of the converted markdown. Useful for budget accounting and low-value eviction." ;
+    rdfs:range xsd:integer .
+
+# --- Summary ---
+# A distilled view of a Text, written by an agent. Many summaries can be
+# attached to a single Text (tldr, keypoints, timeline, etc.).
+
+canon:Summary a owl:Class ;
+    rdfs:subClassOf lex:Information ;
+    rdfs:label "Summary" ;
+    rdfs:comment "A distilled view of a Text. Multiple summary types are allowed per text (tldr, keypoints, timeline). Summaries are regeneratable — edit the source Text, mark the summary stale, regenerate." ;
+    rdfs:subClassOf [
+        a owl:Restriction ;
+        owl:onProperty canon:summarizes ;
+        owl:minCardinality 1
+    ] .
+
+canon:summarizes a owl:ObjectProperty ;
+    rdfs:label "summarizes" ;
+    rdfs:comment "The Text this summary distills. Required." ;
+    rdfs:domain canon:Summary ;
+    rdfs:range canon:Text .
+
+canon:summaryType a owl:DatatypeProperty ;
+    rdfs:label "summary type" ;
+    rdfs:comment "What kind of summary: 'tldr' (one paragraph), 'abstract' (few paragraphs), 'keypoints' (bulleted), 'timeline' (dated events), 'narrative' (prose retelling)." ;
+    rdfs:domain canon:Summary ;
+    rdfs:range canon:SummaryTypeValue .
+
+canon:summaryAuthor a owl:DatatypeProperty ;
+    rdfs:label "summary author" ;
+    rdfs:comment "Which agent or model wrote this summary. Free-form identifier string." ;
+    rdfs:domain canon:Summary ;
+    rdfs:range xsd:string .
+
+canon:stale a owl:DatatypeProperty ;
+    rdfs:label "stale" ;
+    rdfs:comment "True if the underlying Text has changed and this Summary is out of date. Used to queue regeneration." ;
+    rdfs:domain canon:Summary ;
+    rdfs:range xsd:boolean .
+
+# --- Person ---
+# A wiki page for a human (or humanoid entity). Editable markdown. Agents
+# assert structured triples via the frontmatter; humans hand-edit freely.
+# Mentioned in Texts via canon:mentions.
+
+canon:Person a owl:Class ;
+    rdfs:subClassOf lex:Physical ;
+    rdfs:label "Person" ;
+    rdfs:comment "A wiki page for a person. Editable markdown. Mentions from Texts aggregate here via SPARQL queries, but the page itself is a canonical hand-editable document that agents maintain." .
+
+canon:fullName a owl:DatatypeProperty ;
+    rdfs:label "full name" ;
+    rdfs:comment "Preferred full name. Aliases and alternate spellings go in canon:aka." ;
+    rdfs:domain canon:Person ;
+    rdfs:range xsd:string .
+
+canon:aka a owl:DatatypeProperty ;
+    rdfs:label "also known as" ;
+    rdfs:comment "Other names, aliases, nicknames, alternate spellings. One per triple — repeat the property for multiple values." ;
+    rdfs:domain canon:Person ;
+    rdfs:range xsd:string .
+
+canon:bornOn a owl:DatatypeProperty ;
+    rdfs:label "born on" ;
+    rdfs:comment "Birth date, if known." ;
+    rdfs:domain canon:Person ;
+    rdfs:range xsd:date .
+
+canon:diedOn a owl:DatatypeProperty ;
+    rdfs:label "died on" ;
+    rdfs:comment "Death date, if known." ;
+    rdfs:domain canon:Person ;
+    rdfs:range xsd:date .
+
+canon:personStatus a owl:DatatypeProperty ;
+    rdfs:label "person status" ;
+    rdfs:comment "Living, deceased, unknown, or fictional." ;
+    rdfs:domain canon:Person ;
+    rdfs:range canon:PersonStatusValue .
+
+canon:role a owl:DatatypeProperty ;
+    rdfs:label "role" ;
+    rdfs:comment "What this person does or did. Free-form string: 'researcher', 'founder of Anthropic', 'emperor of Rome'." ;
+    rdfs:domain canon:Person ;
+    rdfs:range xsd:string .
+
+canon:knownFor a owl:DatatypeProperty ;
+    rdfs:label "known for" ;
+    rdfs:comment "The thing(s) this person is known for. One per triple." ;
+    rdfs:domain canon:Person ;
+    rdfs:range xsd:string .
+
+canon:affiliation a owl:ObjectProperty ;
+    rdfs:label "affiliation" ;
+    rdfs:comment "Organizations, labs, or places this person is affiliated with. Points at Thing or Place pages." ;
+    rdfs:domain canon:Person .
+
+canon:homepage a owl:DatatypeProperty ;
+    rdfs:label "homepage" ;
+    rdfs:comment "Personal website or institutional page URL." ;
+    rdfs:domain canon:Person ;
+    rdfs:range xsd:anyURI .
+
+canon:wikidata a owl:DatatypeProperty ;
+    rdfs:label "wikidata" ;
+    rdfs:comment "Wikidata QID (e.g. Q937 for Einstein). Enables external linking and disambiguation." ;
+    rdfs:range xsd:string .
+
+# --- Place ---
+# A wiki page for a location. Cities, countries, buildings, institutions,
+# virtual spaces. Editable markdown.
+
+canon:Place a owl:Class ;
+    rdfs:subClassOf lex:Physical ;
+    rdfs:label "Place" ;
+    rdfs:comment "A wiki page for a location — city, country, institution, building, virtual space. Editable markdown." .
+
+canon:placeType a owl:DatatypeProperty ;
+    rdfs:label "place type" ;
+    rdfs:comment "What kind of place: 'country', 'city', 'region', 'building', 'institution', 'virtual', 'other'." ;
+    rdfs:domain canon:Place ;
+    rdfs:range canon:PlaceTypeValue .
+
+canon:country a owl:DatatypeProperty ;
+    rdfs:label "country" ;
+    rdfs:comment "Country this place is in, if applicable. Free-form string; link to a Place page via canon:locatedIn for structured reference." ;
+    rdfs:domain canon:Place ;
+    rdfs:range xsd:string .
+
+canon:coordinates a owl:DatatypeProperty ;
+    rdfs:label "coordinates" ;
+    rdfs:comment "Latitude,longitude as a single string, e.g. '37.7749,-122.4194'." ;
+    rdfs:domain canon:Place ;
+    rdfs:range xsd:string .
+
+canon:locatedIn a owl:ObjectProperty ;
+    rdfs:label "located in" ;
+    rdfs:comment "A containing Place. Cities are located in countries, buildings in cities, etc." ;
+    rdfs:domain canon:Place ;
+    rdfs:range canon:Place .
+
+# --- Thing ---
+# A wiki page for a non-person non-place entity. Concepts, technologies,
+# events, works, products, organizations, datasets, methods. Editable markdown.
+# This is the largest and most elastic class.
+
+canon:Thing a owl:Class ;
+    rdfs:subClassOf lex:Concept ;
+    rdfs:label "Thing" ;
+    rdfs:comment "A wiki page for anything that isn't a Person or Place. Concepts, technologies, events, works, organizations, datasets, methods. Editable markdown. Use canon:thingType to specialize." .
+
+canon:thingType a owl:DatatypeProperty ;
+    rdfs:label "thing type" ;
+    rdfs:comment "What kind of thing: 'concept', 'technology', 'event', 'work', 'product', 'organization', 'dataset', 'method', 'other'. Patterns here become candidates for new dedicated classes." ;
+    rdfs:domain canon:Thing ;
+    rdfs:range canon:ThingTypeValue .
+
+canon:createdOn a owl:DatatypeProperty ;
+    rdfs:label "created on" ;
+    rdfs:comment "When this thing was created, founded, published, or first happened. Used for timelines." ;
+    rdfs:domain canon:Thing ;
+    rdfs:range xsd:date .
+
+canon:createdBy a owl:ObjectProperty ;
+    rdfs:label "created by" ;
+    rdfs:comment "The Person(s) or Thing(s) that created this. Points at Person or Thing (for organizations creating products)." ;
+    rdfs:domain canon:Thing .
+
+canon:partOf a owl:ObjectProperty ;
+    rdfs:label "part of" ;
+    rdfs:comment "A larger Thing this one is part of. Technology -> field, work -> series, method -> framework." ;
+    rdfs:domain canon:Thing ;
+    rdfs:range canon:Thing .
+
+canon:precededBy a owl:ObjectProperty ;
+    rdfs:label "preceded by" ;
+    rdfs:comment "An earlier Thing that this one follows from. Used for historical timelines and technology genealogies." ;
+    rdfs:domain canon:Thing ;
+    rdfs:range canon:Thing .
+
+canon:succeededBy a owl:ObjectProperty ;
+    rdfs:label "succeeded by" ;
+    rdfs:comment "A later Thing that follows from this one. Inverse of precededBy." ;
+    rdfs:domain canon:Thing ;
+    rdfs:range canon:Thing .
+
+# --- Note ---
+# The catch-all. For reading notes, agent observations, half-formed thoughts,
+# disambiguation notes ('there are two Tim Coopers in the literature'),
+# anything that doesn't fit another type.
+
+canon:Note a owl:Class ;
+    rdfs:subClassOf lex:Information ;
+    rdfs:label "Note" ;
+    rdfs:comment "The catch-all. Reading notes, agent observations, disambiguation notes, reviewer comments. Use the canon:noteKind property to hint at patterns that might become formal types." .
+
+canon:noteKind a owl:DatatypeProperty ;
+    rdfs:label "note kind" ;
+    rdfs:comment "A user- or agent-defined kind hint: 'reading', 'disambiguation', 'question', 'gripe', 'todo'. Patterns here become candidates for new classes." ;
+    rdfs:domain canon:Note ;
+    rdfs:range xsd:string .
+
+
+# =============================================================================
+# MENTIONS — THE LINK BETWEEN TEXTS AND WIKI PAGES
+# =============================================================================
+# Extraction produces canon:mentions triples from Texts to Person/Place/Thing
+# pages. For ambiguous extractions, agents emit canon:candidateReferent instead
+# and set canon.stage.needsReview = true on the Text.
+
+canon:mentions a owl:ObjectProperty ;
+    rdfs:label "mentions" ;
+    rdfs:comment "A Text mentions a Person, Place, or Thing. Primary link from content to entity pages. Extracted automatically from Text bodies via rough (GLiNER2) and polished (agent) passes." .
+
+canon:candidateReferent a owl:ObjectProperty ;
+    rdfs:label "candidate referent" ;
+    rdfs:comment "An ambiguous mention's possible referents. A Text can have multiple candidateReferent triples for the same mention text when canonicalization is uncertain. Drives the canon.stage.needsReview flag." .
+
+canon:mentionText a owl:DatatypeProperty ;
+    rdfs:label "mention text" ;
+    rdfs:comment "The literal string as it appeared in the source, before canonicalization. Preserved so later passes can recanonicalize." ;
+    rdfs:range xsd:string .
+
+
+# =============================================================================
+# SHARED PROPERTIES — STAGE FLAGS
+# =============================================================================
+# These drive the agent work queues. Each flag is a boolean. Agents query
+# for documents where their flag is false (or absent) and do the next piece
+# of work. When done, they set the flag to true.
+#
+# Declared WITHOUT rdfs:domain so any class can carry them. In practice each
+# flag is used on specific classes — the comment on each flag notes where.
+
+canon:stageFetched a owl:DatatypeProperty ;
+    rdfs:label "stage: fetched" ;
+    rdfs:comment "True if the librarian has fetched source documents for this Interest. Used on: Interest." ;
+    rdfs:range xsd:boolean .
+
+canon:stageConverted a owl:DatatypeProperty ;
+    rdfs:label "stage: converted" ;
+    rdfs:comment "True if the raw dump has been converted to markdown. Used on: Text." ;
+    rdfs:range xsd:boolean .
+
+canon:stageRoughExtracted a owl:DatatypeProperty ;
+    rdfs:label "stage: rough extracted" ;
+    rdfs:comment "True if GLiNER2 (or equivalent) has run on this Text to produce rough mention triples. Used on: Text. Runs on GitHub Actions for free." ;
+    rdfs:range xsd:boolean .
+
+canon:stageSummarized a owl:DatatypeProperty ;
+    rdfs:label "stage: summarized" ;
+    rdfs:comment "True if at least one Summary document has been written for this Text. Used on: Text." ;
+    rdfs:range xsd:boolean .
+
+canon:stageWikified a owl:DatatypeProperty ;
+    rdfs:label "stage: wikified" ;
+    rdfs:comment "True if Person/Place/Thing wiki pages have been created or updated for every mention in this Text. Used on: Text." ;
+    rdfs:range xsd:boolean .
+
+canon:stageReviewed a owl:DatatypeProperty ;
+    rdfs:label "stage: reviewed" ;
+    rdfs:comment "True if a human (or trusted agent) has reviewed this wiki page. Used on: Person, Place, Thing." ;
+    rdfs:range xsd:boolean .
+
+canon:stageNeedsReview a owl:DatatypeProperty ;
+    rdfs:label "stage: needs review" ;
+    rdfs:comment "True if something is ambiguous or uncertain on this document and a human should look at it. The review queue. Used on: any class." ;
+    rdfs:range xsd:boolean .
+
+canon:stageEvicted a owl:DatatypeProperty ;
+    rdfs:label "stage: evicted" ;
+    rdfs:comment "True if the raw dump for this Text has been removed to reclaim repo budget. The Text markdown and frontmatter are preserved; only the original file in dump/ is gone. source url remains for refetching. Used on: Text." ;
+    rdfs:range xsd:boolean .
+
+
+# =============================================================================
+# SHARED PROPERTIES — GENERAL
+# =============================================================================
+
+canon:occurredOn a owl:DatatypeProperty ;
+    rdfs:label "occurred on" ;
+    rdfs:comment "A date associated with this document, for timeline queries. Flexible semantics: for a Person this might be birth, for a Thing the creation date, for a Text the publication date. Use the dedicated class properties (bornOn, createdOn, sourcePublishedOn) when semantics matter; use occurredOn when you just need a point on a timeline." ;
+    rdfs:range xsd:date .
+
+canon:period a owl:DatatypeProperty ;
+    rdfs:label "period" ;
+    rdfs:comment "A period this document is associated with. Free-form string for when dates are fuzzy: '1960s', 'early modern', 'pre-transformer era'." ;
+    rdfs:range xsd:string .
+
+canon:priority a owl:DatatypeProperty ;
+    rdfs:label "priority" ;
+    rdfs:comment "Priority hint: 'low', 'normal', 'high', 'urgent'. Usable on any document — especially useful on Interest to tell the librarian what to chase first." ;
+    rdfs:range canon:PriorityValue .
+
+canon:confidence a owl:DatatypeProperty ;
+    rdfs:label "confidence" ;
+    rdfs:comment "How confident the author is in the claims: 'certain', 'likely', 'hypothesis', 'hunch'. Usable on any document." ;
+    rdfs:range canon:ConfidenceValue .
+
+canon:relatedTo a owl:ObjectProperty ;
+    rdfs:label "related to" ;
+    rdfs:comment "Other entities this document references. Usable on any document type. Range is open." .
+
+canon:publishable a owl:DatatypeProperty ;
+    rdfs:label "publishable" ;
+    rdfs:comment "True if this document should be included in the published Jekyll view on GitHub Pages. Default is implementation-defined per class (e.g. Interest might default to private, Person to public). Usable on any document." ;
+    rdfs:range xsd:boolean .
+
+canon:lowValue a owl:DatatypeProperty ;
+    rdfs:label "low value" ;
+    rdfs:comment "True if this Text has been identified as a pruning candidate (no mentions extracted, no summaries written, no wiki pages contributed to). Drives the eviction queue for the 5GB budget. Usable on: Text." ;
+    rdfs:range xsd:boolean .
+
+
+# =============================================================================
+# REASONING SUPPORT
+# =============================================================================
+
+canon:succeededBy owl:inverseOf canon:precededBy .

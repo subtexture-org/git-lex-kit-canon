@@ -1,0 +1,113 @@
+@prefix lex:   <https://repolex.ai/ontology/git-lex/lex/> .
+@prefix lex-o: <https://repolex.ai/ontology/lex-o/> .
+@prefix owl:   <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
+
+# =============================================================================
+# LEX-O — PER-REPO OPEN-WORLD EXTENSIONS
+# =============================================================================
+# This file is the Canonizer's home turf.
+#
+# It starts nearly empty. Over time, as extractors (Haiku, GLiNER2, or any
+# other SPO producer) dump triples into this repo, the Canonizer observes
+# patterns and organizes what's been extracted by adding **descriptive**
+# declarations here: subclasses that group entities, property declarations
+# that label what predicates mean, labels that make the extraction layer
+# visualizable and queryable.
+#
+# This is NOT validation. Nothing in this file enforces anything on
+# extractors. Extractors can and will emit predicates and types that aren't
+# declared here, and that's fine — OWL is open-world by default. The job
+# of this file is to ORGANIZE the chaos, not to constrain it.
+#
+# =============================================================================
+# Namespace: lex-o: = https://repolex.ai/ontology/lex-o/
+#
+# WARNING: this namespace is per-repo. Two different canon libraries will
+# have DIFFERENT lex-o declarations reflecting DIFFERENT extracted patterns.
+# Cross-repo SPARQL that assumes a shared lex-o vocabulary will NOT work.
+# If you want a shared vocabulary across repos, that's what the built-in
+# lex: namespace (in lex.ttl) is for, or a proper kit ontology.
+#
+# =============================================================================
+# HOW THE CANONIZER GROWS THIS FILE
+# =============================================================================
+#
+# 1. Extractors produce triples into .lex/extract/**.spo sidecars using
+#    whatever predicates they see fit. Example:
+#
+#        <text/surface-codes.md> lex-o:mentions "Austin Fowler" .
+#        <text/surface-codes.md> lex-o:publishedIn "Physical Review A" .
+#        <text/surface-codes.md> lex-o:usesMethod "stabilizer formalism" .
+#
+# 2. The Canonizer periodically queries for patterns:
+#
+#        SELECT ?p (COUNT(*) AS ?n) WHERE {
+#          ?s ?p ?o .
+#          FILTER (STRSTARTS(STR(?p), "https://repolex.ai/ontology/lex-o/"))
+#        } GROUP BY ?p ORDER BY DESC(?n)
+#
+# 3. When a predicate has clearly stable semantics across many extractions,
+#    the Canonizer adds a declaration to THIS FILE:
+#
+#        lex-o:mentions a owl:ObjectProperty ;
+#            rdfs:subPropertyOf lex:relatedTo ;
+#            rdfs:label "mentions" ;
+#            rdfs:comment "A text mentions a person, place, or thing." .
+#
+# 4. When extractors consistently assert the same rdf:type for a group of
+#    entities, the Canonizer adds a subclass declaration anchored on the
+#    upper ontology:
+#
+#        lex-o:Researcher a owl:Class ;
+#            rdfs:subClassOf lex:Physical ;
+#            rdfs:label "Researcher" ;
+#            rdfs:comment "Pattern observed in arxiv extractions. People who author papers." .
+#
+# 5. These declarations show up in visualization and queries — the
+#    extraction layer becomes navigable. But nothing is validated, nothing
+#    is enforced, and new extractions are never rejected.
+#
+# =============================================================================
+# WHAT ABOUT PROMOTING TO A KIT?
+# =============================================================================
+#
+# Kits are immutable. They ship verbatim from their upstream repo. You
+# don't promote to a kit by editing the kit file — that would defeat the
+# point of kits providing a standard starting place.
+#
+# If a predicate observed in lex-o has semantics that would belong in a
+# kit, the promotion happens upstream: someone edits the kit's source
+# repo, releases a new version, and downstream repos pick it up on
+# their next kit update. In the meantime, the Canonizer can optionally
+# assert `owl:equivalentProperty` bridges here so queries over the new
+# kit predicate also find old lex-o triples.
+#
+# =============================================================================
+
+<https://repolex.ai/ontology/lex-o> a owl:Ontology ;
+    rdfs:label "lex-o — Per-Repo Open World Extensions" ;
+    rdfs:comment "The Canonizer's organizing layer over extractor-produced triples. Starts nearly empty; grows as patterns emerge in real extractions. Descriptive, not prescriptive — nothing here validates or constrains what extractors can emit." ;
+    owl:versionInfo "0.1" .
+
+
+# =============================================================================
+# DECLARATIONS
+# =============================================================================
+# Canonizer: add your observed classes and properties below. Anchor new
+# classes on lex:Physical / lex:Information / lex:Concept / etc. so they
+# remain queryable cross-kit through the upper ontology.
+#
+# Example shape (delete when you have real content):
+#
+#   lex-o:Researcher a owl:Class ;
+#       rdfs:subClassOf lex:Physical ;
+#       rdfs:label "Researcher" ;
+#       rdfs:comment "People who author papers in the library." .
+#
+#   lex-o:mentions a owl:ObjectProperty ;
+#       rdfs:subPropertyOf lex:relatedTo ;
+#       rdfs:label "mentions" ;
+#       rdfs:comment "A text mentions a person, place, or thing." .
+# =============================================================================

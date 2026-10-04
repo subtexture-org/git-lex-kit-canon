@@ -1,0 +1,7 @@
+# git-lex kit configuration
+# This file controls how git-lex applies this kit during init.
+
+# Create a folder in the repo for each class defined in the ontology.
+# Canon is a content-oriented kit where users (and agents) create documents
+# at every stage of the pipeline (Interest -> Text -> Summary -> Person/Place/Thing).
+createTypeFolders: true
