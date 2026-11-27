@@ -38,13 +38,13 @@ Before doing anything else, query the library for work. Every stage is a SPARQL 
 
 ```bash
 # What interests need fetching?
-git lex query "SELECT ?i WHERE { ?i a canon:Interest . FILTER NOT EXISTS { ?i canon:stageFetched true } }"
+git lex sparql "SELECT ?i WHERE { ?i a canon:Interest . FILTER NOT EXISTS { ?i canon:stageFetched true } }"
 
 # What texts need summarizing?
-git lex query "SELECT ?t WHERE { ?t a canon:Text ; canon:stageConverted true . FILTER NOT EXISTS { ?t canon:stageSummarized true } }"
+git lex sparql "SELECT ?t WHERE { ?t a canon:Text ; canon:stageConverted true . FILTER NOT EXISTS { ?t canon:stageSummarized true } }"
 
 # What needs human review?
-git lex query "SELECT ?d WHERE { ?d canon:stageNeedsReview true }"
+git lex sparql "SELECT ?d WHERE { ?d canon:stageNeedsReview true }"
 ```
 
 Pick up where the work is. Usually you should drain the earliest unblocked stage first — converted texts before fetching new ones — but use judgment.
@@ -101,7 +101,7 @@ This repo is managed by git-lex.
 
 - **Create a new document:** `git lex create <type>` (types: interest, text, summary, person, place, thing, note)
 - **Save your work:** `git lex save "message"` — stages, commits, extracts frontmatter, validates SHACL
-- **Query your knowledge:** `git lex query "SPARQL..."`
+- **Query your knowledge:** `git lex sparql "SPARQL..."`
 - **Check status:** `git lex status`
 - **List valid types:** `git lex list`
 
