@@ -34,18 +34,16 @@ If you have access to peer messaging (claude-peers or similar), set your status 
 
 ## Step 5: Check the Pipeline
 
-Before doing anything else, query the library for work. Every stage is a SPARQL filter:
+Before doing anything else, query the library for work. Every stage is a saved query:
 
 ```bash
-# What interests need fetching?
-git lex sparql "SELECT ?i WHERE { ?i a canon:Interest . FILTER NOT EXISTS { ?i canon:stageFetched true } }"
-
-# What texts need summarizing?
-git lex sparql "SELECT ?t WHERE { ?t a canon:Text ; canon:stageConverted true . FILTER NOT EXISTS { ?t canon:stageSummarized true } }"
-
-# What needs human review?
-git lex sparql "SELECT ?d WHERE { ?d canon:stageNeedsReview true }"
+git lex query '<canon/Query/canon-kit-interests-to-fetch>'   # interests that need fetching
+git lex query '<canon/Query/canon-kit-texts-to-summarize>'   # texts that need summarizing
+git lex query '<canon/Query/canon-kit-needs-review>'         # what needs human review
 ```
+
+`git lex query` alone lists every saved query. For a question no saved query answers, type the
+SPARQL with `git lex sparql "..."`.
 
 Pick up where the work is. Usually you should drain the earliest unblocked stage first — converted texts before fetching new ones — but use judgment.
 

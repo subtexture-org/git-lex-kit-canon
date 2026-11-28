@@ -58,15 +58,11 @@ Each flag is a boolean in frontmatter. Agents watch for false (or absent) and do
 | `canon.stage.needsReview` | any | Something is ambiguous, please look at it |
 | `canon.stage.evicted` | Text | Raw dump removed to reclaim 5GB budget (markdown preserved) |
 
-Every flag = a SPARQL filter = an agent inbox. Example:
+Every flag = a SPARQL filter = an agent inbox. The kit ships the inboxes as saved queries in
+`Canon/Query/`, for example:
 
-```sparql
-# What does the summarizer agent need to work on?
-SELECT ?text ?title WHERE {
-  ?text a canon:Text ;
-        fm:title ?title .
-  FILTER NOT EXISTS { ?text canon:stageSummarized true }
-}
+```bash
+git lex query '<canon/Query/canon-kit-texts-to-summarize>'
 ```
 
 ## Provenance (the honest part)

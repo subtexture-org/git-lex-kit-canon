@@ -1,4 +1,5 @@
 @prefix lex: <https://repolex.ai/ontology/git-lex/lex/> .
+@prefix git-lex: <https://repolex.ai/ontology/git-lex/> .
 @prefix canon: <https://repolex.ai/ontology/kit/canon/> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
@@ -7,6 +8,8 @@
 # =============================================================================
 # CANON KIT ONTOLOGY
 # =============================================================================
+# v0.2 (2026-11-28): canon:Query, a saved query the kit delivers in Canon/Query/.
+#
 # A personal research library. A content-oriented kit for building a living
 # knowledge base around an evolving set of interests.
 #
@@ -56,7 +59,7 @@
 <https://repolex.ai/ontology/kit/canon> a owl:Ontology ;
     rdfs:label "Canon Kit Ontology" ;
     rdfs:comment "A personal research library. Seeds (Interest) fetch sources (Text) that get summarized (Summary) and distilled into wiki pages (Person, Place, Thing). Stage flags drive agent work queues." ;
-    owl:versionInfo "0.1" .
+    owl:versionInfo "0.2" .
 
 
 # =============================================================================
@@ -391,6 +394,17 @@ canon:succeededBy a owl:ObjectProperty ;
     rdfs:comment "A later Thing that follows from this one. Inverse of precededBy." ;
     rdfs:domain canon:Thing ;
     rdfs:range canon:Thing .
+
+# --- Query ---
+# A saved read-only SPARQL query in Canon/Query/<id>.md. Identity is the
+# universal git-lex:id (<canon/Query/name>).
+
+canon:Query a owl:Class ;
+    rdfs:subClassOf git-lex:Query , git-lex:Thing ;
+    git-lex:foldered true ;
+    git-lex:authoringGuidance "Set service to the service that runs the query (git-lex, pan, ravel, horae, punctum, or syrinx for federated SERVICE queries); put the executable SPARQL 1.1 read query in the first fenced ```sparql code block in the body; declare each parameter in parameter as name[:kind][=default] and use it in the query as ?name." ;
+    rdfs:label "Query" ;
+    rdfs:comment "A saved read-only SPARQL 1.1 query in Canon/Query/<id>.md." .
 
 # --- Note ---
 # The catch-all. For reading notes, agent observations, half-formed thoughts,
