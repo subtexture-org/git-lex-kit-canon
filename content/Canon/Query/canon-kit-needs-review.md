@@ -17,7 +17,7 @@ canon.Query.kitManaged: true
 Run it as `git lex query '<canon/Query/canon-kit-needs-review>'`. One row per document whose `canon.stage.needsReview` is true.
 
 ```sparql
-PREFIX canon: <https://repolex.ai/ontology/kit/canon/>
+PREFIX canon: <https://repolex.ai/ontology/canon/>
 SELECT ?document
 WHERE {
   ?document canon:stageNeedsReview true .

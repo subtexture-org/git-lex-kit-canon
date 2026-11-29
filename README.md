@@ -118,11 +118,11 @@ This creates a canon repo with:
 
 ## Files
 
-- `canon.ttl` — OWL ontology (classes + properties + constraints)
+- `ontology/canon/canon.ttl` — OWL ontology (classes + properties + constraints)
 - `kit.yml` — kit configuration (`createTypeFolders: true`)
 - `scaffold/` — startup files copied into the repo on init
 
-SHACL shapes are auto-generated from `canon.ttl` — do not hand-edit shapes.
+SHACL shapes are auto-generated from `ontology/canon/canon.ttl` — do not hand-edit shapes.
 
 ## Related Kits
 
