@@ -1,6 +1,6 @@
 # git-lex-kit-canon
 
-A personal research library kit for [git-lex](https://github.com/repolex-ai/git-lex).
+A personal research library kit for [git-lex](https://github.com/subtexture-org/git-lex).
 
 A canon repo is the home of a resident agent called the **Canonizer**. One human seeds the library with **Interests** — things they want to know more about. The Canonizer lives in the repo, turns those interests into fetched sources, converts them to markdown, extracts the people/places/things mentioned, and writes wiki pages and summaries.
 
