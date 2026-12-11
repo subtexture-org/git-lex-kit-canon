@@ -17,7 +17,7 @@ canon.Query.kitManaged: true
 Run it as `git lex query '<canon/Query/canon-kit-texts-to-summarize>'`. One row per Text that is converted but whose `canon.stage.summarized` is not true.
 
 ```sparql
-PREFIX canon: <https://repolex.ai/ontology/canon/>
+PREFIX canon: <https://subtexture.org/ontology/canon/>
 SELECT ?text
 WHERE {
   ?text a canon:Text ;
