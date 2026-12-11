@@ -17,7 +17,7 @@ canon.Query.kitManaged: true
 Run it as `git lex query '<canon/Query/canon-kit-interests-to-fetch>'`. One row per Interest whose `canon.stage.fetched` is not true.
 
 ```sparql
-PREFIX canon: <https://repolex.ai/ontology/canon/>
+PREFIX canon: <https://subtexture.org/ontology/canon/>
 SELECT ?interest
 WHERE {
   ?interest a canon:Interest .

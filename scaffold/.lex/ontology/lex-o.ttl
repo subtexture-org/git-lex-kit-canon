@@ -1,5 +1,5 @@
-@prefix lex:   <https://repolex.ai/ontology/git-lex/lex/> .
-@prefix lex-o: <https://repolex.ai/ontology/lex-o/> .
+@prefix lex:   <https://subtexture.org/ontology/git-lex/lex/> .
+@prefix lex-o: <https://subtexture.org/ontology/lex-o/> .
 @prefix owl:   <http://www.w3.org/2002/07/owl#> .
 @prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
@@ -22,7 +22,7 @@
 # of this file is to ORGANIZE the chaos, not to constrain it.
 #
 # =============================================================================
-# Namespace: lex-o: = https://repolex.ai/ontology/lex-o/
+# Namespace: lex-o: = https://subtexture.org/ontology/lex-o/
 #
 # WARNING: this namespace is per-repo. Two different canon libraries will
 # have DIFFERENT lex-o declarations reflecting DIFFERENT extracted patterns.
@@ -45,7 +45,7 @@
 #
 #        SELECT ?p (COUNT(*) AS ?n) WHERE {
 #          ?s ?p ?o .
-#          FILTER (STRSTARTS(STR(?p), "https://repolex.ai/ontology/lex-o/"))
+#          FILTER (STRSTARTS(STR(?p), "https://subtexture.org/ontology/lex-o/"))
 #        } GROUP BY ?p ORDER BY DESC(?n)
 #
 # 3. When a predicate has clearly stable semantics across many extractions,
@@ -86,7 +86,7 @@
 #
 # =============================================================================
 
-<https://repolex.ai/ontology/lex-o> a owl:Ontology ;
+<https://subtexture.org/ontology/lex-o> a owl:Ontology ;
     rdfs:label "lex-o — Per-Repo Open World Extensions" ;
     rdfs:comment "The Canonizer's organizing layer over extractor-produced triples. Starts nearly empty; grows as patterns emerge in real extractions. Descriptive, not prescriptive — nothing here validates or constrains what extractors can emit." ;
     owl:versionInfo "0.1" .
